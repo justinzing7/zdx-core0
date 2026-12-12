@@ -18,7 +18,7 @@ Headers: `ui.h`, `anim.h` · Event type: `EventType::Ui` · Flag: `CORE0_FEAT_UI
   - `Fade` is a 4×4 ordered dither: the old screen dissolves to black in the first half, and the new one appears in the second.
   - **A key ends a running transition** before the Input event is dispatched, so the key acts on the new screen at once.
   - **Reduced motion**, `ui::set_reduced_motion(true)`: every transition behaves as `None`, and menu highlights jump.
-  - The UI requests frames (16 ms) only while a transition runs. `ui::transition_running()` reports it.
+  - The UI requests frames (16 ms) only while a transition runs. `ui::transition_running()` reports it; `ui::transition()` and `ui::transition_elapsed(now)` (0.3.1) give the running kind and its age (`None` / 0 when idle).
 - Screens never block. Anything slow becomes state shown by the screen, such as "Saving…" or a spinner driven by `tick`.
 
 Typical stack for a product:

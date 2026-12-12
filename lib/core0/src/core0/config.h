@@ -14,7 +14,7 @@
 // ---------------------------------------------------------------------------
 #define CORE0_VERSION_MAJOR 0
 #define CORE0_VERSION_MINOR 3
-#define CORE0_VERSION_PATCH 0
+#define CORE0_VERSION_PATCH 1
 
 // ---------------------------------------------------------------------------
 // Execution profile  (spec/modules/core.md §Execution profiles)

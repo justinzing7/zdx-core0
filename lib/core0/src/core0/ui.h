@@ -84,6 +84,10 @@ void set_reduced_motion(bool on);
 bool reduced_motion();
 // (0.3.0) True while a transition is being drawn.
 bool transition_running();
+// (0.3.1) The running transition's kind (None when idle) and how long it has run (0 when idle). For CLI views and
+// tests; reduced motion and a key end it as before.
+Transition transition();
+ms_t transition_elapsed(ms_t now);
 // (0.3.0) Screen at stack level `index` (0 = root), or nullptr.
 Screen* screen_at(uint8_t index);
 
