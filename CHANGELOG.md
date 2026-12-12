@@ -3,6 +3,18 @@
 Versions follow `CORE0_VERSION_*` in `lib/core0/src/core0/config.h`. While the major version is 0, a minor release may
 change an API, and its notes say what a product must change.
 
+## 0.3.1 (2026-12-12)
+
+Built for the pilot product's feature 007 (motion, US4).
+
+### Added
+- `ui.h`: `ui::transition()` (the running transition's kind, `None` when idle) and `ui::transition_elapsed(now)`
+  (its age in ms, 0 when idle), for a product's CLI view and its flow tests.
+- Tests: `test_core0_ui_motion` covers both.
+
+### What a product must do
+- Nothing.
+
 ## 0.3.0 (2026-12-11)
 
 Built for the pilot product's feature 007 (UI design pass). The full record is in that repo's

@@ -200,6 +200,8 @@ void set_reduced_motion(bool on) {
 }
 bool reduced_motion() { return g_reduced; }
 bool transition_running() { return trans != Transition::None; }
+Transition transition() { return trans; }
+ms_t transition_elapsed(ms_t now) { return trans == Transition::None ? 0 : time_since(now, trans_start); }
 uint8_t depth() { return depth_; }
 
 Status forward(EventType type) {

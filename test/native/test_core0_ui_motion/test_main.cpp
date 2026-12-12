@@ -116,6 +116,26 @@ static void test_transition_ends_on_time_and_requests_frames_meanwhile() {
   TEST_ASSERT_FALSE(ui::transition_running());
 }
 
+// 0.3.1: the running kind and its age, None / 0 when idle.
+static void test_transition_kind_and_elapsed() {
+  ui::home(A);
+  TEST_ASSERT_EQUAL(U(Transition::None), U(ui::transition()));
+  TEST_ASSERT_EQUAL_UINT32(0, ui::transition_elapsed(hal::millis()));
+  ui::push(B, nullptr, Transition::SlideUp);
+  TEST_ASSERT_EQUAL(U(Transition::SlideUp), U(ui::transition()));
+  pump(40);
+  const ms_t e = ui::transition_elapsed(hal::millis());
+  TEST_ASSERT_TRUE(e >= 40 && e < 100);
+  pump(80);
+  TEST_ASSERT_EQUAL(U(Transition::None), U(ui::transition()));
+  TEST_ASSERT_EQUAL_UINT32(0, ui::transition_elapsed(hal::millis()));
+  ui::pop(Transition::Fade);
+  TEST_ASSERT_EQUAL(U(Transition::Fade), U(ui::transition()));
+  ui::set_reduced_motion(true);
+  TEST_ASSERT_EQUAL(U(Transition::None), U(ui::transition()));
+  ui::set_reduced_motion(false);
+}
+
 static void test_set_motion_rejects_over_300_ms() {
   MotionSpec m = kLinear100;
   m.fade.ms = 301;
@@ -208,5 +228,6 @@ int main(int, char**) {
   RUN_TEST(test_reduced_motion_mid_transition_ends_it);
   RUN_TEST(test_gfx_origin_offsets_draws_but_not_clip);
   RUN_TEST(test_ease_out_quart);
+  RUN_TEST(test_transition_kind_and_elapsed);
   return UNITY_END();
 }
