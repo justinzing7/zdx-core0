@@ -12,7 +12,7 @@ namespace core0 {
 typedef uint16_t q8_t;
 static const q8_t kQ8One = 256;
 
-enum class Ease : uint8_t { Linear, InQuad, OutQuad, InOutQuad, OutCubic, OutBack };
+// enum class Ease lives in ui.h (0.3.0: the motion table and MenuStyle use it).
 
 inline q8_t ease(Ease e, q8_t t) {
   if (t >= kQ8One) return kQ8One;
@@ -26,6 +26,11 @@ inline q8_t ease(Ease e, q8_t t) {
     case Ease::OutCubic: {
       const uint32_t r = kQ8One - x;
       return static_cast<q8_t>(kQ8One - ((r * r * r) >> 16));
+    }
+    case Ease::OutQuart: {  // 1 - (1 - t)^4 (0.3.0)
+      const uint32_t r = kQ8One - x;
+      const uint32_t r2 = (r * r) >> 8;
+      return static_cast<q8_t>(kQ8One - ((r2 * r2) >> 8));
     }
     case Ease::OutBack: {  // slight overshoot (~10%), clamped to int range
       const int32_t s = static_cast<int32_t>(x) - static_cast<int32_t>(kQ8One);

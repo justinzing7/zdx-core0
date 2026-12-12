@@ -11,7 +11,14 @@ Headers: `ui.h`, `anim.h` · Event type: `EventType::Ui` · Flag: `CORE0_FEAT_UI
 - Only the top screen ticks, draws, and receives Input events. A screen opts into other event types with `ui::forward(type)`; for example, a clock face forwards `Clock` events.
 - **Back behavior.** If the top screen doesn't handle `Key::Back` Click, the UI pops it. A long press on Back, if configured, goes home.
 - **Key conventions.** Three-key products use Up/Down/Select. Four-key products add Back: a Back click pops, and a Back long press goes home.
-- **Transitions** (`SlideLeft/Right/Up`, `Fade`, `None`) last about 150 ms on OLED and are rendered by the UI using two draw passes. On e-ink, transitions are always `None`. A transition moves monotonically from the old screen to the new one: the new screen's share grows from nothing to the full width, in both directions.
+- **Transitions** (`SlideLeft/Right/Up`, `Fade`, `None`) are rendered by the UI. On e-ink, transitions are always `None`. *(0.3.0)*
+  - Duration and easing per kind come from the motion table, `ui::set_motion(MotionSpec)`: slide (Left/Right), up, fade. The default is 150 ms linear for each (0.2.0 timing). A kind with `ms` 0 behaves as `None`; more than 300 ms is refused (`Invalid`).
+  - Slides draw both screens moving: the old one is offset out and the new one in, through `Gfx::set_origin`, each pass clipped to its share. Without `set_origin` they fall back to a wipe. Either way the new screen's share grows monotonically from nothing to the full width.
+  - `SlideUp` is the same, vertically: the new screen rises from the bottom.
+  - `Fade` is a 4×4 ordered dither: the old screen dissolves to black in the first half, and the new one appears in the second.
+  - **A key ends a running transition** before the Input event is dispatched, so the key acts on the new screen at once.
+  - **Reduced motion**, `ui::set_reduced_motion(true)`: every transition behaves as `None`, and menu highlights jump.
+  - The UI requests frames (16 ms) only while a transition runs. `ui::transition_running()` reports it.
 - Screens never block. Anything slow becomes state shown by the screen, such as "Saving…" or a spinner driven by `tick`.
 
 Typical stack for a product:
@@ -42,19 +49,25 @@ Up/Down act on `Press` and `Repeat`, never on `Click`, so moving the selection o
 
 Settings menus bind directly to fields of the settings struct and call `settings.changed()` from `on_change`. Persistence is deferred, so scrolling a value writes flash once.
 
-`MenuScreen` rendering contract:
+`MenuScreen` navigation (0.3.0):
+- The selection opens on the first selectable item, and the highlight is drawn there from the first frame (an Info row is never under it).
+- Up/Down move among selectable visible items and wrap at both ends on every menu.
+- A key during a highlight glide starts the next glide from the current position; steps never queue.
+
+`MenuScreen` stock rendering contract:
 - Title bar.
 - A visible window of N rows, where N comes from font height and panel height.
 - The selection bar **eases** to the new row (`Tween`, `OutCubic`, ~80 ms).
 - The scroll window follows with the same easing.
-- Wraps from last to first item only when the menu has more than one screen of items.
 - A scrollbar is shown when items exceed the window.
+
+**Menu styles** *(0.3.0)*. A product replaces the look with `ui::set_menu_style(const MenuStyle*)` (nullptr = stock). A `MenuStyle` gives the layout navigation uses (`first_row_y`, `row_h`, `rows`), the glide (`glide_ms`, `glide_ease`) and a `draw(Gfx&, const MenuView&)` function. `MenuView` is read-only: the menu, `sel`, `scroll`, `editing`, the eased `sel_y`, `pos`/`count` among visible items, the parent screen's title, `now` and `sel_since`. A style only draws. Helpers: `menu_item_visible`, `menu_item_selectable`, `menu_value_text`, `menu_nth_visible`.
 
 ## Animation
 
 All animation is time-based (`anim.h`), so it looks the same at any frame rate.
 
-- `ease(curve, t)` with Q8 progress: `Linear`, `InQuad`, `OutQuad`, `InOutQuad`, `OutCubic`, `OutBack`.
+- `ease(curve, t)` with Q8 progress: `Linear`, `InQuad`, `OutQuad`, `InOutQuad`, `OutCubic`, `OutBack`, `OutQuart` (0.3.0). The `Ease` enum is declared in `ui.h`.
 - `Tween`: one value from→to over a duration. Use it for selection bars, sliding panels, and number roll-ups.
 - `Animator` + `Animation`: flip-book playback of bitmap frames with per-frame hold times, from the asset pipeline. `update(now)` reports when to invalidate `bounds()`.
 - A screen with a running animation returns its next frame time from `next_deadline()`, so the loop can idle between frames instead of polling.
@@ -76,3 +89,5 @@ All animation is time-based (`anim.h`), so it looks the same at any frame rate.
 - [ ] Pushing past the stack depth returns `NoSpace` without corrupting the stack.
 - [ ] The splash never shows for less than `min_ms` and never longer than `max_ms` + 1 frame.
 - [ ] Menu navigation latency (key → frame) meets the conventions budget on the target.
+- [x] A menu whose first row is Info opens with the highlight on the first selectable row; Up/Down wrap on short menus (`test_core0_ui_menu`, 0.3.0).
+- [x] Slides, SlideUp and Fade draw the expected pixels at mid-transition; a key ends a transition; reduced motion disables them (`test_core0_ui_motion`, 0.3.0).

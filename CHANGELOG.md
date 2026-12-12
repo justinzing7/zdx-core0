@@ -3,6 +3,39 @@
 Versions follow `CORE0_VERSION_*` in `lib/core0/src/core0/config.h`. While the major version is 0, a minor release may
 change an API, and its notes say what a product must change.
 
+## 0.3.0 (2026-12-11)
+
+Built for the pilot product's feature 007 (UI design pass). The full record is in that repo's
+`specs/007-ui-design-pass/upstream-notes.md`.
+
+### Fixed
+- `MenuScreen`: a menu whose first row is an Info line (a status) opened with the highlight drawn on that row, and Up
+  from the first real item went to the bottom. The highlight now starts on the selected row.
+
+### Changed
+- `MenuScreen`: Up/Down wrap at both ends on every menu (0.2.0 wrapped only when the list was longer than the
+  screen). A key during a highlight glide continues from the current position.
+- `ui`: transitions are real slides when the `Gfx` supports `set_origin` (else the 0.2.0 wipe). `SlideUp` is now
+  vertical, and `Fade` is a dithered fade through black (both were wipes). A key ends a running transition before
+  it is dispatched.
+- `Ease` moved from `anim.h` to `ui.h` (`anim.h` includes `ui.h`, so includes keep working).
+
+### Added
+- `ui.h`: `TransitionSpec`, `MotionSpec`, `ui::set_motion()`, `ui::motion()`, `ui::set_reduced_motion()`,
+  `ui::reduced_motion()`, `ui::transition_running()`, `ui::screen_at()`.
+- `ui.h`: `MenuView`, `MenuStyle`, `ui::set_menu_style()`, `ui::menu_style()`, and the style helpers
+  `menu_item_visible`, `menu_item_selectable`, `menu_value_text`, `menu_nth_visible`.
+- `anim.h`: `Ease::OutQuart`.
+- `display.h`: `Gfx::set_origin(dx, dy)`, optional (the default returns false).
+- Test kit: `MockGfx::set_origin` (and `origin_supported` to test the fallback).
+- Tests: the `test_core0_ui_menu` and `test_core0_ui_motion` suites.
+
+### What a product must do
+- Nothing to compile. Behaviour changes: menus wrap on short lists, and the highlight never sits on an Info row.
+  A product that relied on Up stopping at the top of a short menu sees it wrap now.
+- For real slides, implement `Gfx::set_origin` in the display adapter. For the product's own menu look, register a
+  `MenuStyle`. For the product's timings, call `ui::set_motion()`.
+
 ## 0.2.0 (2026-11-15)
 
 Built for the pilot product's feature 002 (clock face and Wi-Fi time sync). The full record is in that repo's
