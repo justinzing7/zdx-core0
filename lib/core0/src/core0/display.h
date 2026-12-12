@@ -64,6 +64,9 @@ class Gfx {
   virtual int16_t font_height() = 0;
   virtual void    set_clip(const Rect* r) = 0;  // nullptr = no clip
   virtual void*   native() = 0;                 // escape hatch to the backend object
+  // (0.3.0) Offset every later draw call by (dx, dy); clipping stays in screen coordinates.
+  // Returns false if the backend can't (the UI then falls back to wipes). Reset with (0, 0).
+  virtual bool    set_origin(int16_t dx, int16_t dy) { (void)dx; (void)dy; return false; }
 };
 
 // Panel driver: lifecycle + pushing the framebuffer to glass.

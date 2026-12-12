@@ -7,6 +7,9 @@ Header: `display.h` · Event type: `EventType::Display` · Flag: `CORE0_FEAT_DIS
 The render service decides **when** to draw and **how** to refresh. Screens decide **what** to draw.
 
 - **`Gfx`** is the drawing interface screens use: primitives, text, bitmaps, clipping, plus a `native()` escape hatch.
+  - *(0.3.0)* `set_origin(dx, dy)` offsets every later draw call; clipping stays in screen coordinates. It is optional:
+    the default returns `false`, and the UI then draws transitions as wipes. An adapter that supports it adds the
+    offset to every primitive and returns `true`. The UI resets it to (0, 0) after each transition pass.
 - **`Panel`** is the driver contract: `begin`, `caps`, `gfx`, `flush(dirty, full)`, `busy`, `set_power`, `set_brightness`. A project wraps its library (U8g2, Adafruit_GFX, GxEPD2) in one `Panel` + `Gfx` adapter. `busy()` is true while any queued command is pending, not only a flush, because power waits on it before sleeping.
 - **Render service** (`display::kModule`), in `tick()`:
   1. If nothing is dirty, return.

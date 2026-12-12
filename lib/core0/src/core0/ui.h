@@ -39,6 +39,20 @@ class Screen {
 
 enum class Transition : uint8_t { None, SlideLeft, SlideRight, SlideUp, Fade };
 
+// Easing curves (anim.h implements ease()). OutQuart added in 0.3.0.
+enum class Ease : uint8_t { Linear, InQuad, OutQuad, InOutQuad, OutCubic, OutBack, OutQuart };
+
+// (0.3.0) Duration and easing per transition kind. ms 0 = that kind behaves as None; at most 300.
+struct TransitionSpec {
+  uint16_t ms;
+  Ease     ease;
+};
+struct MotionSpec {
+  TransitionSpec slide;  // SlideLeft / SlideRight
+  TransitionSpec up;     // SlideUp
+  TransitionSpec fade;   // Fade
+};
+
 // Event codes for EventType::Ui.
 enum class UiCode : uint8_t {
   ScreenChanged,  // arg = stack depth
@@ -61,6 +75,17 @@ Status forward(EventType type);
 
 // Default DrawFn for display::set_draw_fn (draws top screen + transition).
 void draw(Gfx& g, const Rect& dirty);
+
+// (0.3.0) Motion table. Default {150 Linear} for every kind (0.2.0 timing). Invalid if any ms > 300.
+Status set_motion(const MotionSpec& m);
+const MotionSpec& motion();
+// (0.3.0) Reduced motion: every transition behaves as None and menu highlights jump.
+void set_reduced_motion(bool on);
+bool reduced_motion();
+// (0.3.0) True while a transition is being drawn.
+bool transition_running();
+// (0.3.0) Screen at stack level `index` (0 = root), or nullptr.
+Screen* screen_at(uint8_t index);
 
 extern const Module kModule;
 
@@ -148,6 +173,38 @@ constexpr MenuItem menu_back(const char* label = "< Back") {
 // Renders a Menu: title bar, scrolling list with selection, inline editors.
 // Scrolling uses encoder acceleration (input.h) and an eased selection bar
 // (anim.h) so long lists feel inertial while staying deterministic.
+// (0.3.0) Menu look, replaceable by a product. The foundation keeps navigation, editing and events;
+// a style only draws, from this read-only view.
+struct MenuView {
+  const Menu* menu;
+  uint8_t     sel;           // index into menu->items (selectable when one exists)
+  uint8_t     scroll;        // first visible row (in visible-item positions)
+  bool        editing;       // Range/Choice inline edit active on `sel`
+  int16_t     sel_y;         // eased top y of the selection row (screen coordinates)
+  uint8_t     pos, count;    // 1-based position of `sel` among visible items, and their count
+  const char* parent_title;  // name() of the screen below, or nullptr
+  ms_t        now;
+  ms_t        sel_since;     // when `sel` last changed (for marquees)
+};
+struct MenuStyle {
+  int16_t  first_row_y;  // top of the first row
+  int16_t  row_h;
+  uint8_t  rows;         // visible rows
+  uint16_t glide_ms;     // selection glide (0 = jump)
+  Ease     glide_ease;
+  void (*draw)(Gfx& g, const MenuView& v);
+};
+namespace ui {
+// nullptr = the stock style (title bar, filled bar, scrollbar).
+void set_menu_style(const MenuStyle* s);
+const MenuStyle* menu_style();
+}  // namespace ui
+// Helpers for styles.
+bool    menu_item_visible(const MenuItem& it);
+bool    menu_item_selectable(const MenuItem& it);
+void    menu_value_text(const MenuItem& it, char* buf, uint8_t len);  // "On"/"Off", number, choice, ">"
+uint8_t menu_nth_visible(const Menu& m, uint8_t k);                   // index of the k-th visible item
+
 class MenuScreen : public Screen {
  public:
   explicit MenuScreen(const Menu& menu) : menu_(&menu), sel_(0), scroll_(0), editing_(false) {}

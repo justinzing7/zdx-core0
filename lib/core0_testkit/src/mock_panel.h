@@ -16,6 +16,8 @@ class MockGfx : public core0::Gfx {
   core0::Rect clip;
   // Fixed metrics: every font is 6x12, except `big_font` (if set by a product test) at 10x16.
   core0::FontRef big_font = nullptr;
+  int16_t ox = 0, oy = 0;  // set_origin offset (0.3.0)
+  bool    origin_supported = true;
 
   MockGfx() { reset(); }
   void reset() {
@@ -24,12 +26,16 @@ class MockGfx : public core0::Gfx {
     text_calls = 0;
     last_text[0] = 0;
     clipped = false;
+    ox = oy = 0;
+    origin_supported = true;
   }
 
   int16_t width() const override { return W; }
   int16_t height() const override { return H; }
   void clear(core0::Color c) override { memset(fb, c == core0::Color::White ? 1 : 0, sizeof(fb)); }
   void pixel(int16_t x, int16_t y, core0::Color c) override {
+    x = static_cast<int16_t>(x + ox);
+    y = static_cast<int16_t>(y + oy);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (clipped && (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h)) return;
     uint8_t& p = fb[y * W + x];
@@ -87,6 +93,12 @@ class MockGfx : public core0::Gfx {
     if (r) clip = *r;
   }
   void* native() override { return this; }
+  bool set_origin(int16_t dx, int16_t dy) override {
+    if (!origin_supported) return false;
+    ox = dx;
+    oy = dy;
+    return true;
+  }
 
   int count_set() const {
     int n = 0;

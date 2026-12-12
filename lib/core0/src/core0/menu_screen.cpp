@@ -1,8 +1,9 @@
 // ZDX CORE-0 — data-driven menus (ui.h MenuScreen, spec/modules/ui.md "Data-driven menus").
 //
-// Layout is derived from the panel's default UI font (set_font(nullptr)): title bar of one
-// font height, then rows of font height + 1 — no board constants. Navigation:
-//   Up/Down Press|Repeat  act on the press edge (key -> visible response budget), move the selection (wrap only when items exceed one screen), or step
+// Layout comes from the product's MenuStyle (0.3.0), else from the panel's default UI font
+// (set_font(nullptr)): title bar of one font height, then rows of font height + 1. Navigation:
+//   Up/Down Press|Repeat  act on the press edge (key -> visible response budget), move the selection among
+//                         selectable items, wrapping at both ends (0.3.0: on every menu), or step
 //                         the value while editing (clamped, on_change per real change).
 //   Select Click          Action/Submenu/Screen/Toggle/Back act; Range/Choice enter/leave edit.
 //   Back Click            leaves edit (value kept); otherwise unhandled -> ui pops the screen.
@@ -59,7 +60,10 @@ static_assert(CORE0_SCREEN_STACK_DEPTH <= 8, "extend the MenuScreen pool initial
 struct Anim {
   const MenuScreen* owner;
   Tween bar;
+  const char* parent;  // title of the screen below at on_enter (for crumbs)
+  ms_t sel_since;
 };
+const MenuStyle* g_style = nullptr;
 Anim g_anim[CORE0_SCREEN_STACK_DEPTH];
 
 Anim& anim_for(const MenuScreen* m) {
@@ -71,6 +75,8 @@ Anim& anim_for(const MenuScreen* m) {
 }
 
 bool visible(const MenuItem& it) { return !it.visible || it.visible(); }
+uint16_t glide_ms() { return ui::reduced_motion() ? 0 : (g_style ? g_style->glide_ms : kEaseMs); }
+Ease glide_ease() { return g_style ? g_style->glide_ease : Ease::OutCubic; }
 bool selectable(const MenuItem& it) { return visible(it) && it.kind != MenuItemKind::Info; }
 
 uint8_t count_visible(const Menu& m) {
@@ -110,11 +116,21 @@ void value_text(const MenuItem& it, char* buf, uint8_t len) {
 }
 
 struct Layout {
-  int16_t w, h, title_h, row_h;
+  int16_t w, h, title_h, row_h;  // title_h = top of the first row
   uint8_t rows;
 };
 Layout layout(Gfx* g) {
   Layout l = {128, 64, 12, 13, 4};
+  if (g_style) {
+    l.title_h = g_style->first_row_y;
+    l.row_h = g_style->row_h;
+    l.rows = g_style->rows ? g_style->rows : 1;
+    if (Panel* p = display::panel()) {
+      l.w = p->gfx().width();
+      l.h = p->gfx().height();
+    }
+    return l;
+  }
   if (!g) {
     if (Panel* p = display::panel()) g = &p->gfx();
   }
@@ -139,9 +155,18 @@ void MenuScreen::on_enter(const void* arg) {
   editing_ = false;
   while (sel_ < menu_->count && !selectable(menu_->items[sel_])) ++sel_;
   if (sel_ >= menu_->count) sel_ = 0;
+  // 0.3.0 fix: the bar starts on the selected row, not row 0 (which may be an Info status line).
+  const Layout l = layout(nullptr);
+  const uint8_t pos = visible_pos(*menu_, sel_);
+  if (pos >= l.rows) scroll_ = static_cast<uint8_t>(pos - l.rows + 1);
+  const int16_t y = static_cast<int16_t>((pos - scroll_) * l.row_h);
   Anim& a = anim_for(this);
   a.owner = this;
-  a.bar.begin(0, 0, 0, Ease::OutCubic, hal::millis());
+  a.bar.begin(y, y, 0, glide_ease(), hal::millis());
+  const uint8_t d = ui::depth();
+  Screen* below = d >= 2 ? ui::screen_at(static_cast<uint8_t>(d - 2)) : nullptr;
+  a.parent = below ? below->name() : nullptr;
+  a.sel_since = hal::millis();
 }
 
 bool MenuScreen::on_event(const Event& e) {
@@ -176,28 +201,28 @@ bool MenuScreen::on_event(const Event& e) {
 
   if (step && (k == Key::Up || k == Key::Down)) {
     const Layout l = layout(nullptr);
-    const uint8_t nvis = count_visible(*menu_);
-    const bool wrap = nvis > l.rows;
     uint8_t i = sel_;
-    for (uint8_t tries = 0; tries < menu_->count; ++tries) {
-      if (k == Key::Down) {
-        if (i + 1 < menu_->count) ++i;
-        else if (wrap) i = 0;
-        else break;
-      } else {
-        if (i > 0) --i;
-        else if (wrap) i = static_cast<uint8_t>(menu_->count - 1);
-        else break;
-      }
+    for (uint8_t tries = 0; tries < menu_->count; ++tries) {  // 0.3.0: always wrap, skip non-selectable
+      if (k == Key::Down) i = static_cast<uint8_t>(i + 1 < menu_->count ? i + 1 : 0);
+      else i = static_cast<uint8_t>(i > 0 ? i - 1 : menu_->count - 1);
+      if (i == sel_) break;
       if (selectable(menu_->items[i])) {
-        const int16_t from_row = static_cast<int16_t>(visible_pos(*menu_, sel_) - scroll_);
+        const ms_t now = hal::millis();
+        Anim& a = anim_for(this);
+        const uint8_t old_scroll = scroll_;
+        const int16_t from_y = a.bar.value(now);
         sel_ = i;
         const uint8_t pos = visible_pos(*menu_, sel_);
         if (pos < scroll_) scroll_ = pos;
         if (pos >= scroll_ + l.rows) scroll_ = static_cast<uint8_t>(pos - l.rows + 1);
-        const int16_t to_row = static_cast<int16_t>(pos - scroll_);
-        anim_for(this).bar.begin(static_cast<int16_t>(from_row * l.row_h), static_cast<int16_t>(to_row * l.row_h), kEaseMs,
-                                 Ease::OutCubic, hal::millis());
+        // Continue from the current eased position, re-based if the window scrolled (no queued steps).
+        int16_t start = static_cast<int16_t>(from_y + (old_scroll - scroll_) * l.row_h);
+        const int16_t to_y = static_cast<int16_t>((pos - scroll_) * l.row_h);
+        const int16_t max_y = static_cast<int16_t>((l.rows - 1) * l.row_h);
+        if (start < 0) start = 0;
+        if (start > max_y) start = max_y;
+        a.bar.begin(start, to_y, glide_ms(), glide_ease(), now);
+        a.sel_since = now;
         display::invalidate_all();
         break;
       }
@@ -249,8 +274,25 @@ void MenuScreen::tick(ms_t now) {
 }
 
 void MenuScreen::draw(Gfx& g, const Rect&) {
-  const Layout l = layout(&g);
   const ms_t now = hal::millis();
+  if (g_style && g_style->draw) {
+    const Layout l = layout(&g);
+    const Anim& a = anim_for(this);
+    MenuView v;
+    v.menu = menu_;
+    v.sel = sel_;
+    v.scroll = scroll_;
+    v.editing = editing_;
+    v.sel_y = static_cast<int16_t>(l.title_h + a.bar.value(now));
+    v.pos = static_cast<uint8_t>(visible_pos(*menu_, sel_) + 1);
+    v.count = count_visible(*menu_);
+    v.parent_title = a.parent;
+    v.now = now;
+    v.sel_since = a.sel_since;
+    g_style->draw(g, v);
+    return;
+  }
+  const Layout l = layout(&g);
   // Title bar.
   Rect title = {0, 0, l.w, l.title_h};
   g.rect(title, Color::White, true);
@@ -284,6 +326,19 @@ void MenuScreen::draw(Gfx& g, const Rect&) {
     g.rect(thumb, Color::White, true);
   }
 }
+
+namespace ui {
+void set_menu_style(const MenuStyle* s) {
+  g_style = s;
+  display::invalidate_all();
+}
+const MenuStyle* menu_style() { return g_style; }
+}  // namespace ui
+
+bool menu_item_visible(const MenuItem& it) { return visible(it); }
+bool menu_item_selectable(const MenuItem& it) { return selectable(it); }
+void menu_value_text(const MenuItem& it, char* buf, uint8_t len) { value_text(it, buf, len); }
+uint8_t menu_nth_visible(const Menu& m, uint8_t k) { return nth_visible(m, k); }
 
 }  // namespace core0
 
