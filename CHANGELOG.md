@@ -3,6 +3,27 @@
 Versions follow `CORE0_VERSION_*` in `lib/core0/src/core0/config.h`. While the major version is 0, a minor release may
 change an API, and its notes say what a product must change.
 
+## 0.3.2 (unreleased)
+
+Built for the pilot product's feature 008 (wake song: the first real user of the stream tier). The record is in that
+repo's `specs/008-wake-song/upstream-notes.md`.
+
+### Fixed
+- `audio::stream()`: the ring is filled from the source before the output starts. The driver's first read found
+  the ring empty and was counted as an underrun (pilot board: one per stream start).
+- `audio::drain()`: an underrun is counted only while the stream is live on the output. A driver read during a stop
+  or a Media pause (the driver's task still running) was counted (pilot board: up to one per stop).
+- Neither was audible (silence at the start and after the end), but the count broke the "10-minute stream, zero
+  underruns" acceptance item.
+
+### Changed
+- Tests: `MockAudioOut::drain_in_stop` (test kit) reads the ring dry inside `stream_stop()`, as a driver task can;
+  two tests in `test_core0_audio_arbitration`.
+
+### What a product must do
+- Nothing. A `SampleSource::read()` is now also called from `audio::stream()` (up to the ring size), not only from
+  `tick()`: both run in the loop.
+
 ## 0.3.1 (2026-12-12)
 
 Built for the pilot product's feature 007 (motion, US4).

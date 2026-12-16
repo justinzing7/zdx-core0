@@ -32,8 +32,8 @@ Mixing clicks over media is out of scope for the foundation. A product that need
 
 ## Streaming
 
-- `audio::stream(src)` opens the output at `src.sample_rate()`. In `tick()`, the service pulls from `SampleSource::read()` into an `SpscRing<int16_t, CORE0_AUDIO_RING_SAMPLES>`.
-- The driver drains the ring with `audio::drain()` from its DMA/I2S callback, ISR, or core 1. If the ring runs dry, the driver outputs silence and the service posts `Underrun` (rate-limited).
+- `audio::stream(src)` fills the ring from `SampleSource::read()` (an `SpscRing<int16_t, CORE0_AUDIO_RING_SAMPLES>`), then opens the output at `src.sample_rate()` (0.3.2: the driver's first read has data). In `tick()`, the service keeps pulling from `read()` into the ring.
+- The driver drains the ring with `audio::drain()` from its DMA/I2S callback, ISR, or core 1. If the ring runs dry while the stream is live, the driver outputs silence and the service posts `Underrun` (rate-limited). A read during a stop or a Media pause is not an underrun (0.3.2).
 - Ring sizing rule: ring duration must be at least 3× the worst-case loop pass. For example, 1024 samples at 16 kHz is 64 ms.
 - **Placement:**
   - SUPERLOOP: the pump runs in tick, so the loop must stay responsive.

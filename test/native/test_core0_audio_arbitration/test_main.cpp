@@ -169,6 +169,41 @@ static void test_stream_ring_drain_and_underrun() {
   TEST_ASSERT_TRUE(rec_count(EventType::Audio, U(AudioCode::Underrun)) >= 1);
 }
 
+// 0.3.2: the ring is filled before the output starts, so the driver's first read has data (pilot board: one
+// underrun per stream start).
+static void test_stream_ring_filled_before_the_output_starts() {
+  CountSource src;
+  TEST_ASSERT_EQUAL(U(Status::Ok), U(audio::stream(src, AudioPriority::Alarm)));
+  TEST_ASSERT_TRUE(g_out.streaming);
+  int16_t buf[128];
+  TEST_ASSERT_EQUAL_UINT(128, audio::drain(buf, 128));  // before any tick
+  TEST_ASSERT_EQUAL_INT16(0, buf[0]);
+  TEST_ASSERT_EQUAL_INT16(127, buf[127]);
+  pump(3);
+  TEST_ASSERT_EQUAL_INT(0, rec_count(EventType::Audio, U(AudioCode::Underrun)));
+}
+
+// 0.3.2: a driver read after a stop or a pause (its task still running) is not an underrun.
+static void test_no_underrun_counted_after_a_stop_or_a_pause() {
+  CountSource src;
+  int16_t buf[128];
+  g_out.drain_in_stop = true;  // the driver's task reads the ring dry while the stop runs
+  audio::stream(src, AudioPriority::Alarm);
+  pump(1);
+  audio::drain(buf, 128);
+  audio::stop(AudioPriority::Alarm);
+  TEST_ASSERT_FALSE(g_out.streaming);
+  TEST_ASSERT_EQUAL_UINT(0, audio::drain(buf, 128));  // the driver's last read: the ring is empty
+  CountSource media;
+  audio::stream(media, AudioPriority::Media);
+  pump(1);
+  audio::beep(900, 50, AudioPriority::Alarm);  // pauses the media stream
+  TEST_ASSERT_FALSE(g_out.streaming);
+  TEST_ASSERT_EQUAL_UINT(0, audio::drain(buf, 128));
+  pump(3);
+  TEST_ASSERT_EQUAL_INT(0, rec_count(EventType::Audio, U(AudioCode::Underrun)));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_ui_click_plays_and_finishes);
@@ -181,5 +216,7 @@ int main() {
   RUN_TEST(test_power_lock_held_while_playing);
   RUN_TEST(test_amp_off_200ms_after_playback);
   RUN_TEST(test_stream_ring_drain_and_underrun);
+  RUN_TEST(test_stream_ring_filled_before_the_output_starts);
+  RUN_TEST(test_no_underrun_counted_after_a_stop_or_a_pause);
   return UNITY_END();
 }

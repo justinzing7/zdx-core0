@@ -45,6 +45,10 @@ SampleSource* src = nullptr;
 bool          src_ended = false;
 SampleSource* paused_src = nullptr;  // Media paused by an Alarm
 volatile uint32_t underruns = 0;
+// 0.3.2: the stream is live on the output (set after stream_start, cleared before stream_stop). drain() counts an
+// underrun only while live: the driver's first read before the ring had data and its last read after a stop
+// were counted as underruns (pilot board 2026-12-15: 1-2 per song start and stop, none while playing).
+volatile bool stream_live = false;
 uint32_t      underruns_reported = 0;
 ms_t          underrun_report_at = 0;
 bool          underrun_reported_once = false;
@@ -69,12 +73,30 @@ void amp_up() {
   }
 }
 
+#if CORE0_FEAT_AUDIO_STREAM
+// Pulls up to `max` samples from the source into the ring (while it has room for a whole read).
+void pump_src(size_t max) {
+  int16_t buf[64];
+  size_t moved = 0;
+  while (!src_ended && moved < max && ring.free_space() >= count_of(buf)) {
+    const size_t n = src->read(buf, count_of(buf));
+    if (n == 0) {
+      src_ended = true;
+      break;
+    }
+    for (size_t i = 0; i < n; ++i) ring.push(buf[i]);
+    moved += n;
+  }
+}
+#endif
+
 // Stop whatever plays (no events). Keeps the lock if `keep_lock`.
 void halt_output() {
   if (!out) return;
   out->tone(0);
 #if CORE0_FEAT_AUDIO_STREAM
   if (kind == Kind::Stream) {
+    stream_live = false;
     out->stream_stop();
     src = nullptr;
     int16_t s;
@@ -125,6 +147,7 @@ void take_over(AudioPriority p) {
 #if CORE0_FEAT_AUDIO_STREAM
     if (kind == Kind::Stream && prio == AudioPriority::Media && p == AudioPriority::Alarm) {
       paused_src = src;  // pause, keep the source (its position) for resume
+      stream_live = false;
       out->stream_stop();
       int16_t s;
       while (ring.pop(s)) {
@@ -185,14 +208,7 @@ void tick(ms_t now) {
   }
 #if CORE0_FEAT_AUDIO_STREAM
   if (kind == Kind::Stream && src) {
-    int16_t buf[64];
-    size_t moved = 0;
-    while (!src_ended && moved < kPumpPerTick && ring.free_space() >= count_of(buf)) {
-      const size_t n = src->read(buf, count_of(buf));
-      if (n == 0) { src_ended = true; break; }
-      for (size_t i = 0; i < n; ++i) ring.push(buf[i]);
-      moved += n;
-    }
+    pump_src(kPumpPerTick);
     if (src_ended && ring.empty()) finish(AudioCode::Finished);
   }
   const uint32_t u = underruns;
@@ -301,13 +317,20 @@ Status stream(SampleSource& s, AudioPriority p) {
   if (!out || !out->can_stream()) return Status::Unsupported;
   if (!admit(p)) return Status::Busy;
   take_over(p);
+  // 0.3.2: fill the ring before the output starts, so the driver's first read has data.
+  src = &s;
+  src_ended = false;
+  pump_src(CORE0_AUDIO_RING_SAMPLES);
   const Status st = out->stream_start(s.sample_rate());
   if (!ok(st)) {
+    int16_t x;
+    while (ring.pop(x)) {
+    }
+    src = nullptr;
     finish(AudioCode::Finished);
     return st;
   }
-  src = &s;
-  src_ended = false;
+  stream_live = true;
   kind = Kind::Stream;
   post(AudioCode::Started, p);
   return Status::Ok;
@@ -316,7 +339,7 @@ Status stream(SampleSource& s, AudioPriority p) {
 size_t drain(int16_t* dst, size_t n) {
   size_t i = 0;
   while (i < n && ring.pop(dst[i])) ++i;
-  if (i < n && kind == Kind::Stream && !src_ended) underruns = underruns + 1;
+  if (i < n && stream_live && !src_ended) underruns = underruns + 1;
   return i;
 }
 #endif
@@ -383,6 +406,7 @@ void reset_audio() {
   audio::src = nullptr;
   audio::paused_src = nullptr;
   audio::underruns = 0;
+  audio::stream_live = false;
   audio::underruns_reported = 0;
   audio::underrun_reported_once = false;
 #endif
