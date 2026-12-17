@@ -3,7 +3,7 @@
 Versions follow `CORE0_VERSION_*` in `lib/core0/src/core0/config.h`. While the major version is 0, a minor release may
 change an API, and its notes say what a product must change.
 
-## 0.3.2 (unreleased)
+## 0.3.2 (2026-12-17)
 
 Built for the pilot product's feature 008 (wake song: the first real user of the stream tier). The record is in that
 repo's `specs/008-wake-song/upstream-notes.md`.
