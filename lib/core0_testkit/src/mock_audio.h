@@ -13,9 +13,10 @@ class MockAudioOut : public core0::AudioOut {
   bool powered, streaming;
   uint8_t vol;
   uint32_t stream_rate;
+  bool drain_in_stop;  // stream_stop() reads the ring dry first, as a driver task still running during a stop can
 
   MockAudioOut() { reset(); }
-  void reset() { n = 0; freq = 0; powered = false; streaming = false; vol = 0; stream_rate = 0; }
+  void reset() { n = 0; freq = 0; powered = false; streaming = false; vol = 0; stream_rate = 0; drain_in_stop = false; }
   void record(char w, uint32_t v) {
     if (n < kMaxLog) { log[n].what = w; log[n].value = v; log[n].at = core0::hal::millis(); ++n; }
   }
@@ -23,7 +24,16 @@ class MockAudioOut : public core0::AudioOut {
   void tone(uint16_t f) override { freq = f; record('t', f); }
   bool can_stream() const override { return true; }
   core0::Status stream_start(uint32_t rate) override { streaming = true; stream_rate = rate; return core0::Status::Ok; }
-  void stream_stop() override { streaming = false; }
+  void stream_stop() override {
+#if CORE0_FEAT_AUDIO_STREAM
+    if (drain_in_stop) {
+      int16_t b[64];
+      while (core0::audio::drain(b, 64) == 64) {
+      }
+    }
+#endif
+    streaming = false;
+  }
   void set_volume(uint8_t v) override { vol = v; record('v', v); }
   void set_power(bool on) override { powered = on; record('p', on ? 1 : 0); }
   int count(char w) const { int c = 0; for (int i = 0; i < n; ++i) c += log[i].what == w; return c; }
