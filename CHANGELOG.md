@@ -20,7 +20,7 @@ foundation as an optional library. The record is in that repo's `specs/010-panel
   - `Ssd1306Esp32(Ssd1306Config)`: the SSD1306 128×64 I2C driver (U8g2, a static flush task), with `oled` /
     `oled-pattern` self-tests and debug `shot` / `lat` commands. ESP32 Arduino only.
   - `lib/core0_panel/README.md` "Artwork": sizes, conversion, the tokens.
-  - Tests: `test_core0_panel_tokens`, `_kit`, `_menu`, `_screens` (28).
+  - Tests: `test_core0_panel_tokens`, `_kit`, `_menu`, `_screens` (40).
 - Templates: the panel option (`-DAPP_PANEL=1` and a `lib_deps` line in `platformio.ini`; a sample two-level menu in
   `src/main.cpp`). `QUICKSTART.md` §6 "Start with the panel look".
 
