@@ -13,7 +13,7 @@
 namespace panel {
 
 struct Ssd1306Config {
-  int8_t   sda, scl;           // I2C pins (the driver starts Wire itself)
+  uint8_t  sda, scl;           // I2C pins (the driver starts Wire itself)
   uint8_t  addr;               // 7-bit address, usually 0x3C
   uint32_t bus_hz;             // e.g. 700000
   uint8_t  task_core;          // panel task: core, priority, stack bytes (at most kSsd1306StackMax)

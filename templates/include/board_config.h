@@ -50,3 +50,5 @@
 // ---- Display --------------------------------------------------------------------------
 #define DISPLAY_W 128
 #define DISPLAY_H 64
+#define OLED_I2C_ADDR 0x3C     // SSD1306 (APP_PANEL on ESP32: panel::Ssd1306Esp32 in main.cpp)
+#define OLED_I2C_HZ   400000   // up to 700000 on short wires

@@ -101,6 +101,70 @@ and the MCU port, plus the product's screens and settings. For example:
 The native port comes from the submodule's test kit. An ESP32 product can start from the pilot's
 `src/port/port_esp32.cpp`; ports for other MCUs are written per product (see `spec/modules/core.md` "Port").
 
+## 6. Start with the panel look (optional)
+
+`core0-panel` (in `lib/core0_panel`) is a ready-made look for **128×64 monochrome displays**: the menu style (title
+bar, 13 px rows, gliding selection, toggles, value editors), the transitions, three type roles, a set of icons and
+digits, a notice card, a confirm screen, a time and date editor, and an ESP32 SSD1306 driver. A project that never
+includes a `<panel/...>` header links none of it.
+
+**Turn it on.** In `platformio.ini`, uncomment the two marked lines:
+
+```ini
+    -DAPP_PANEL=1          ; in [env] build_flags
+lib_deps = core0-panel, olikraus/U8g2@^2.35.19   ; in [env:esp32]
+```
+
+It must be a build flag, not a `board_config.h` define: PlatformIO's dependency finder sees only build flags. Set
+`PIN_I2C_SDA`, `PIN_I2C_SCL`, `OLED_I2C_ADDR` and `OLED_I2C_HZ` in `board_config.h`. The template's `src/main.cpp`
+then shows a sample two-level menu (a toggle, a value, a notice, a confirm). An ESP32 build also needs the MCU port
+(§5).
+
+**The two boot calls** (after the modules are registered, before `sys::begin()`):
+
+```cpp
+#include <panel/panel.h>
+ui::set_menu_style(&panel::kMenuStyle);  // every MenuScreen draws in the panel look
+ui::set_motion(panel::kMotion);          // slides 160 ms, rise 200 ms, fade 250 ms
+```
+
+**Icons and crumbs** (optional, static tables, set at boot):
+
+```cpp
+static const panel::MenuIcon kMainIcons[] = {{10, &panel::art::gear}, {11, &panel::art::star}};  // by MenuItem id
+panel::set_menu_icons(&kMainMenu, kMainIcons, count_of(kMainIcons));  // icons on that menu's rows only
+static const panel::Crumb kCrumbs[] = {{"SETTINGS", "SET"}};          // shows "SET > TITLE" in submenus
+panel::set_crumbs(kCrumbs, count_of(kCrumbs));
+```
+
+**Screens:**
+
+```cpp
+panel::show_notice("Saved", "Back in 2 s");          // closes after 2 s or on any key
+panel::show_confirm("Erase all?", on_erase);         // No is the default; on_erase runs after Yes
+static panel::ConfirmScreen s_reset("confirm_reset", "RESET", "Factory reset?", do_reset);  // as a menu row's screen
+panel::set_time_edit_config(panel::TimeEditConfig{use_24h, nullptr});  // nullptr save = clock::set(..., Manual)
+static panel::TimeEditScreen s_time;                 // menu_screen(30, "Set time", s_time)
+```
+
+A Range row 0..99 with no text format opens the full-screen value editor (big digits and a scale) on its own.
+For your own drawing, `panel::kit::` has the parts (header, rows, hints, moment, buttons, digits) and
+`panel::art::` the icons; new 1-bit art goes through `templates/tools/img2c.py --invert`.
+
+**SSD1306 on ESP32:**
+
+```cpp
+static const panel::Ssd1306Config kOled = {PIN_I2C_SDA, PIN_I2C_SCL, OLED_I2C_ADDR, OLED_I2C_HZ,
+                                           1, 2, 3072,   // panel task: core, priority, stack bytes
+                                           nullptr};     // on_flush_done, e.g. a loop wake-up
+static panel::Ssd1306Esp32 g_panel(kOled);
+display::attach(g_panel);
+panel::ssd1306_register_selftests();     // `oled`, `oled-pattern`
+// panel::ssd1306_register_debug_cli();  // debug builds: `shot`, `lat`
+```
+
+The contract, sizes and acceptance criteria are in `spec/modules/panel.md`.
+
 ## Without Spec Kit
 
 `CLAUDE.md` plus `zdx-core0/spec/` is enough for ordinary chat. For example: *"Add a gesture per zdx-core0/spec/modules/input.md, with native tests for each acceptance criterion."* Spec Kit adds the durable spec, plan, and tasks per feature, and the constitution gate.
