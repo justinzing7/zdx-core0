@@ -27,6 +27,10 @@ The foundation is written for PlatformIO + Arduino C++. Primary targets are ATSA
           board_config.h: pins, features, sizing (include/)
 ```
 
+Optional add-on libraries sit beside the services and are linked only when a product includes their headers:
+`lib/core0_panel/` (`core0-panel`, namespace `panel`) draws the B Mk1 look for 128×64 mono displays through the
+`ui` and `display` hooks and ships an ESP32 SSD1306 driver (`spec/modules/panel.md`).
+
 Dependencies only point downward. The app depends on services. Services depend on driver **interfaces** and the port, never on concrete drivers. Drivers may use Arduino and vendor libraries freely.
 
 ## 2. Runtime model
@@ -83,6 +87,7 @@ These rules are mirrored in the Spec Kit constitution (`speckit-preset/`). Any d
 ├─ include/
 │  └─ board_config.h          pins, features, sizing
 ├─ lib/core0/                 the foundation (vendored or git submodule)
+├─ lib/core0_panel/           optional: the panel look (panel.md)
 ├─ src/
 │  ├─ main.cpp                setup(): fault::init, register modules, bind config, sys::begin
 │  ├─ app/                    app module(s) + screens/

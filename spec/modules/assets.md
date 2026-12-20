@@ -17,6 +17,12 @@ assets/fonts/*.bdf|ttf ──(u8g2 / fontconvert)──► src/assets/gen/font_<
 
 `kBmp<Name>`, `kAnim<Name>`, `kFont<Name><Size>`. Icons are designed on an 8 px grid (8×8, 16×16) for status bars and menus.
 
+## Panel art
+
+The `core0-panel` add-on ships its icons and digits with their source PNGs (`lib/core0_panel/assets/src`) and
+generated headers (`lib/core0_panel/src/panel/gen`), made with the same tool. New art that should match them follows
+the sizes in `lib/core0_panel/README.md` "Artwork" (row icons 7×7, moment glyphs 21×21). See `panel.md`.
+
 ## Brand
 
 Splash animations and the logo live in a shared `zingcore-assets` folder or repo, so every product boots with a consistent identity. Product-specific art stays in the product repo.

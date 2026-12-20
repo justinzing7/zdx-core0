@@ -17,9 +17,10 @@ zdx-core0/
 │  ├─ 01-conventions.md          C++ subset, naming, module pattern, events, budgets
 │  └─ modules/                   one contract per module, each with acceptance criteria
 │     core · input · display · ui · power · battery · audio · feedback
-│     settings · clock · diagnostics · storage-net · assets · testing
+│     settings · clock · diagnostics · storage-net · assets · testing · panel
 ├─ lib/core0/                    the foundation (PlatformIO library)
 │  └─ src/core0/                 25 headers + 18 service implementations
+├─ lib/core0_panel/              optional add-on: the B Mk1 look for 128x64 mono (menus, screens, SSD1306)
 ├─ lib/core0_testkit/            host builds only: native port, test_helpers.h, mocks
 ├─ test/native/test_core0_*      foundation suites (pio test -e native_core0)
 ├─ kit/                          board_config.h and BuildInfo for running the suites here

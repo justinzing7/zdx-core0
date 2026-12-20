@@ -13,8 +13,8 @@
 // Foundation version (semver of the spec + skeleton, not the product)
 // ---------------------------------------------------------------------------
 #define CORE0_VERSION_MAJOR 0
-#define CORE0_VERSION_MINOR 3
-#define CORE0_VERSION_PATCH 2
+#define CORE0_VERSION_MINOR 4
+#define CORE0_VERSION_PATCH 0
 
 // ---------------------------------------------------------------------------
 // Execution profile  (spec/modules/core.md §Execution profiles)
