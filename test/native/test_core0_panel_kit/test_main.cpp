@@ -185,6 +185,168 @@ static void test_digits_width() {
                           panel::kit::digits_width(Digits::XL, " 2:34"));  // a blank cell is a full cell
 }
 
+// ---- more parts (T043, SC-006) --------------------------------------------------------------------------------------
+
+static void test_hline_rbox() {
+  panel::kit::hline(g, 0, 0, 10, true);  // dotted: every other pixel
+  TEST_ASSERT_TRUE(px(0, 0));
+  TEST_ASSERT_FALSE(px(1, 0));
+  TEST_ASSERT_TRUE(px(2, 0));
+  g.reset();
+  panel::kit::rbox(g, 0, 0, 10, 10, 2, false);  // corner cut when (r-cx)+(r-cy) > r
+  TEST_ASSERT_FALSE(px(0, 0));
+  TEST_ASSERT_FALSE(px(1, 0));
+  TEST_ASSERT_TRUE(px(2, 0));
+  TEST_ASSERT_TRUE(px(0, 2));
+  TEST_ASSERT_FALSE(px(1, 1));  // outline only
+  g.reset();
+  panel::kit::rbox(g, 0, 0, 10, 10, 2, true);
+  TEST_ASSERT_TRUE(px(1, 1));
+  TEST_ASSERT_FALSE(px(0, 0));
+}
+
+static void test_keychip_and_hints() {
+  TEST_ASSERT_EQUAL_INT16(22, panel::kit::keychip(g, 0, 0, "SEL"));  // 3 glyphs + 4
+  TEST_ASSERT_TRUE(px(0, 0));
+  TEST_ASSERT_TRUE(px(21, 8));
+  TEST_ASSERT_FALSE(px(22, 0));
+  TEST_ASSERT_FALSE(px(2, 7));  // the key is drawn black on the chip
+  TEST_ASSERT_TRUE(px(1, 7));
+  g.reset();
+  panel::kit::hints(g, "SEL", "ok");
+  TEST_ASSERT_TRUE(px(1, panel::kHintY));  // chip from x 1 at the hint row
+  TEST_ASSERT_EQUAL_STRING("OK", g.last_text);  // actions are upper-cased
+}
+
+static void test_moment() {
+  TEST_ASSERT_EQUAL_INT16(44, panel::kit::moment(g, "T", &kIcon8, "Hi", "x"));  // 25 + 10 + 1 + 8
+  TEST_ASSERT_TRUE(px(panel::kGlyphX, panel::kGlyphY));  // the glyph
+  TEST_ASSERT_TRUE(px(panel::kGlyphX + 8 + 6, 25));      // headline beside it
+  TEST_ASSERT_FALSE(px(panel::kGlyphX + 8 + 5, 25));
+  g.reset();
+  panel::kit::moment(g, "T", nullptr, "Hi");
+  TEST_ASSERT_TRUE(px(4, 25));  // no glyph: text from x 4
+}
+
+static void test_progress() {
+  panel::kit::progress(g, 0, 0, 42, 500);  // 10 blocks, half lit
+  TEST_ASSERT_TRUE(px(0, 0));
+  TEST_ASSERT_TRUE(px(41, 6));
+  TEST_ASSERT_TRUE(px(18, 2));   // block 5
+  TEST_ASSERT_FALSE(px(22, 2));  // block 6
+  g.reset();
+  panel::kit::progress(g, 0, 0, 42, 1200);  // clamped to full
+  TEST_ASSERT_TRUE(px(38, 2));
+}
+
+static void test_steps() {
+  panel::kit::steps(g, 10, 50, 20, nullptr, 3, 1, -1, true);  // dots at x 10, 30, 50
+  TEST_ASSERT_TRUE(px(10, 20));   // done: filled
+  TEST_ASSERT_FALSE(px(30, 20));  // current, ring: hollow
+  TEST_ASSERT_TRUE(px(30, 17));
+  TEST_ASSERT_TRUE(px(50, 20));   // to come: a 3x3 dot
+  TEST_ASSERT_FALSE(px(48, 20));
+  TEST_ASSERT_TRUE(px(20, 20));   // the track
+  g.reset();
+  panel::kit::steps(g, 10, 50, 20, nullptr, 3, 1, -1, false);  // the blink: current filled
+  TEST_ASSERT_TRUE(px(30, 20));
+  g.reset();
+  panel::kit::steps(g, 10, 50, 20, nullptr, 3, 1, -1, true);
+  const int plain = g.count_set();
+  g.reset();
+  panel::kit::steps(g, 10, 50, 20, nullptr, 3, 1, 2, true);  // failed at 2: a cross, not the dot
+  TEST_ASSERT_TRUE(g.count_set() != plain);
+}
+
+static void test_vu() {
+  panel::kit::vu(g, 0, 0, 50, 80, 10);  // 5 lit, peak segment 8
+  TEST_ASSERT_TRUE(px(0, 7));
+  TEST_ASSERT_FALSE(px(0, 5));    // segment 0 is 2 px high
+  TEST_ASSERT_TRUE(px(26, 7));    // segment 6 unlit: one dot
+  TEST_ASSERT_FALSE(px(25, 7));
+  TEST_ASSERT_TRUE(px(35, 2));    // the peak, 6 px high
+}
+
+static void test_scale() {
+  panel::kit::scale(g, 0, 30, 101, 5, 10);  // ticks every 10 px; long at 0, 5, 10
+  TEST_ASSERT_TRUE(px(50, 26));
+  TEST_ASSERT_FALSE(px(10, 26));
+  TEST_ASSERT_TRUE(px(10, 28));
+  TEST_ASSERT_TRUE(px(50, 32));   // the bar to the value
+  TEST_ASSERT_FALSE(px(51, 32));
+  TEST_ASSERT_TRUE(px(50, 34));   // the ▲ under it
+  g.reset();
+  panel::kit::scale(g, 0, 30, 101, 5, 0);
+  TEST_ASSERT_EQUAL_INT(0, g.count_set());
+}
+
+static void test_battery_glyph() {
+  panel::kit::battery_glyph(g, 0, 0, 30, 14, 100, 2, 5, false);  // 5 segments, 3 px each, 2 px gaps
+  TEST_ASSERT_TRUE(px(3, 3));
+  TEST_ASSERT_FALSE(px(6, 3));
+  TEST_ASSERT_TRUE(px(31, 7));    // the nub
+  g.reset();
+  panel::kit::battery_glyph(g, 0, 0, 30, 14, 40, 2, 5, false);
+  TEST_ASSERT_TRUE(px(8, 3));
+  TEST_ASSERT_FALSE(px(13, 3));
+  g.reset();
+  panel::kit::battery_glyph(g, 0, 0, 30, 14, 0, 2, 5, false);
+  TEST_ASSERT_FALSE(px(3, 3));
+}
+
+static void test_day_boxes() {
+  panel::kit::day_boxes(g, 40, 0x05, 1);  // Mon and Wed on, cursor on Tue; boxes from x 5 every 17 px
+  TEST_ASSERT_TRUE(px(6, 41));    // Mon filled
+  TEST_ASSERT_FALSE(px(23, 41));  // Tue outline
+  TEST_ASSERT_TRUE(px(40, 41));   // Wed filled
+  TEST_ASSERT_TRUE(px(22, 55));   // cursor bar under Tue
+  TEST_ASSERT_FALSE(px(5, 55));
+}
+
+static void test_button_popup() {
+  panel::kit::button(g, 0, 0, 40, "No", true);
+  TEST_ASSERT_TRUE(px(5, 5));
+  g.reset();
+  panel::kit::button(g, 0, 0, 40, "No", false);
+  TEST_ASSERT_TRUE(px(0, 0));
+  TEST_ASSERT_FALSE(px(5, 5));
+  g.reset();
+  g.clear(core0::Color::White);
+  panel::kit::popup(g, 10, 10, 20, 10);
+  TEST_ASSERT_FALSE(px(15, 15));  // the card is cleared
+  TEST_ASSERT_TRUE(px(10, 10));   // its frame
+  g.reset();
+  panel::kit::popup(g, 10, 10, 20, 10);
+  TEST_ASSERT_TRUE(px(30, 11));   // shadow right
+  TEST_ASSERT_FALSE(px(30, 10));
+  TEST_ASSERT_TRUE(px(11, 20));   // shadow below
+  TEST_ASSERT_FALSE(px(10, 20));
+}
+
+static void test_digits_draw() {
+  TEST_ASSERT_EQUAL_INT16(37, panel::kit::digits(g, Digits::M, 0, 0, "1:2"));
+  TEST_ASSERT_EQUAL_INT16(panel::kit::digits_width(Digits::M, "1:2"), 37);
+  TEST_ASSERT_TRUE(px(17, 5));    // colon dot
+  g.reset();
+  panel::kit::digits(g, Digits::M, 0, 0, "1:2", false);  // colon off (blink)
+  TEST_ASSERT_FALSE(px(17, 5));
+}
+
+static void test_time_editor_digits() {
+  panel::kit::time_editor_digits(g, "07", "45", 1);  // minutes: underline at x 70, y 51
+  TEST_ASSERT_TRUE(px(70, 51));
+  TEST_ASSERT_FALSE(px(4, 51));
+  TEST_ASSERT_TRUE(px(97, 10));   // ▲ above the field
+  g.reset();
+  panel::kit::time_editor_digits(g, "07", "45", 0);
+  TEST_ASSERT_TRUE(px(4, 51));
+  TEST_ASSERT_FALSE(px(70, 51));
+  g.reset();
+  panel::kit::time_editor_digits(g, "07", "45", -1);  // saving: no marks
+  TEST_ASSERT_FALSE(px(4, 51));
+  TEST_ASSERT_FALSE(px(70, 51));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_upper);
@@ -198,5 +360,17 @@ int main(int, char**) {
   RUN_TEST(test_row_submenu_value_info);
   RUN_TEST(test_row_status);
   RUN_TEST(test_digits_width);
+  RUN_TEST(test_hline_rbox);
+  RUN_TEST(test_keychip_and_hints);
+  RUN_TEST(test_moment);
+  RUN_TEST(test_progress);
+  RUN_TEST(test_steps);
+  RUN_TEST(test_vu);
+  RUN_TEST(test_scale);
+  RUN_TEST(test_battery_glyph);
+  RUN_TEST(test_day_boxes);
+  RUN_TEST(test_button_popup);
+  RUN_TEST(test_digits_draw);
+  RUN_TEST(test_time_editor_digits);
   return UNITY_END();
 }
