@@ -1,0 +1,366 @@
+{
+ "variant": "B Mk1 — Panel",
+ "rules": {
+  "max_transition_ms": 300,
+  "key_during_animation": "skip to end state",
+  "display_off_or_sleep": "no animation runs",
+  "reduced_motion": "all transitions become none and the highlight jumps; loops stay, because they carry state (ringing, recording, countdowns)"
+ },
+ "kinds": {
+  "deeper": {
+   "transition": "slide_left",
+   "ms": 160,
+   "easing": "easeOutQuart"
+  },
+  "back": {
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart"
+  },
+  "moment": {
+   "transition": "slide_up",
+   "ms": 200,
+   "easing": "easeOutQuart"
+  },
+  "moment_end": {
+   "transition": "fade",
+   "ms": 250,
+   "easing": "linear"
+  },
+  "in_place": {
+   "transition": "none"
+  }
+ },
+ "highlight_glide": {
+  "ms": 80,
+  "easing": "easeOutQuart",
+  "property": "selection frame y; pointer moves with it"
+ },
+ "scroll": {
+  "ms": 80,
+  "easing": "easeOutQuart",
+  "note": "list moves one row; frame stays on the row"
+ },
+ "marquee": {
+  "delay_ms": 1000,
+  "speed_px_s": 30,
+  "pause_end_ms": 800,
+  "applies": "info values longer than the value column, only on the selected row"
+ },
+ "transitions": [
+  {
+   "frm": "splash",
+   "to": "clock.*",
+   "trigger": "boot done (1.2 s)",
+   "transition": "fade",
+   "ms": 250,
+   "easing": "linear",
+   "why": "a moment ends"
+  },
+  {
+   "frm": "clock.*",
+   "to": "menu.main",
+   "trigger": "Select",
+   "transition": "slide_left",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "deeper"
+  },
+  {
+   "frm": "menu.main",
+   "to": "menu.* / recorder.ready / storage.list",
+   "trigger": "Select on a row",
+   "transition": "slide_left",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "deeper"
+  },
+  {
+   "frm": "menu.*",
+   "to": "sub-menu, editor, about, battery, confirm",
+   "trigger": "Select on › row",
+   "transition": "slide_left",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "deeper"
+  },
+  {
+   "frm": "any menu, editor, sub-screen",
+   "to": "its parent",
+   "trigger": "Back",
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "back"
+  },
+  {
+   "frm": "menu.main",
+   "to": "clock.*",
+   "trigger": "Back",
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "back"
+  },
+  {
+   "frm": "editor.* (after Saved, 600 ms)",
+   "to": "parent menu",
+   "trigger": "auto",
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "back"
+  },
+  {
+   "frm": "menu row value",
+   "to": "editor.value",
+   "trigger": "Select on a value row",
+   "transition": "slide_left",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "deeper"
+  },
+  {
+   "frm": "confirm.*",
+   "to": "parent menu",
+   "trigger": "Yes or No",
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "back"
+  },
+  {
+   "frm": "any screen",
+   "to": "ringing / ringing.tag_dismiss",
+   "trigger": "alarm time",
+   "transition": "slide_up",
+   "ms": 200,
+   "easing": "easeOutQuart",
+   "why": "a moment arrives"
+  },
+  {
+   "frm": "ringing.*",
+   "to": "ringing.snoozed",
+   "trigger": "Select (if snooze is used)",
+   "transition": "none",
+   "why": "same moment, new state"
+  },
+  {
+   "frm": "ringing.*",
+   "to": "offer.record_dream",
+   "trigger": "stopped by tag or Back hold",
+   "transition": "none",
+   "why": "chained moment, swap in place"
+  },
+  {
+   "frm": "offer.record_dream",
+   "to": "recorder.starting",
+   "trigger": "Select",
+   "transition": "none",
+   "why": "swap in place"
+  },
+  {
+   "frm": "offer.record_dream",
+   "to": "clock.*",
+   "trigger": "Back or 30 s timeout",
+   "transition": "fade",
+   "ms": 250,
+   "easing": "linear",
+   "why": "a moment ends"
+  },
+  {
+   "frm": "recorder.ready → starting → recording → saving → saved_lucid",
+   "to": "next state",
+   "trigger": "Select / automatic",
+   "transition": "none",
+   "why": "one screen changing state"
+  },
+  {
+   "frm": "recording",
+   "to": "recording.countdown",
+   "trigger": "30 s left",
+   "transition": "none",
+   "why": "state change"
+  },
+  {
+   "frm": "recorder.saved_lucid",
+   "to": "recorder.ready / storage.list",
+   "trigger": "Select",
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "back"
+  },
+  {
+   "frm": "recorder.ready",
+   "to": "recorder.refused.*",
+   "trigger": "Select when refused",
+   "transition": "slide_up",
+   "ms": 200,
+   "easing": "easeOutQuart",
+   "why": "a moment"
+  },
+  {
+   "frm": "recorder.notice.*",
+   "to": "previous screen",
+   "trigger": "any key or 2 s",
+   "transition": "none",
+   "why": "dismiss"
+  },
+  {
+   "frm": "tag.waiting",
+   "to": "tag.saved / matched / unknown / refused / reader_*",
+   "trigger": "tag read or reader result",
+   "transition": "none",
+   "why": "result swaps in place"
+  },
+  {
+   "frm": "tag.* result",
+   "to": "parent menu",
+   "trigger": "any key or 2 s",
+   "transition": "slide_right",
+   "ms": 160,
+   "easing": "easeOutQuart",
+   "why": "back"
+  },
+  {
+   "frm": "nas.test.running",
+   "to": "nas.test.ok / fail",
+   "trigger": "test ends",
+   "transition": "none",
+   "why": "state change"
+  },
+  {
+   "frm": "any screen",
+   "to": "notice",
+   "trigger": "event",
+   "transition": "slide_up",
+   "ms": 200,
+   "easing": "easeOutQuart",
+   "why": "a moment"
+  },
+  {
+   "frm": "notice",
+   "to": "previous screen",
+   "trigger": "any key or 2 s",
+   "transition": "none",
+   "why": "dismiss, no motion"
+  },
+  {
+   "frm": "clock.*",
+   "to": "clock.* (icon or date change)",
+   "trigger": "event",
+   "transition": "none",
+   "why": "in place, no motion"
+  },
+  {
+   "frm": "clock.*",
+   "to": "display dim / off",
+   "trigger": "Dim after / Screen off timers",
+   "transition": "fade",
+   "ms": 250,
+   "easing": "linear",
+   "why": "contrast ramp; nothing animates while off"
+  },
+  {
+   "frm": "any screen",
+   "to": "battery.empty",
+   "trigger": "battery critical",
+   "transition": "none",
+   "why": "immediate; no animation before shutdown"
+  },
+  {
+   "frm": "boot",
+   "to": "safe_mode",
+   "trigger": "crash loop",
+   "transition": "none",
+   "why": "no animation, minimal assets"
+  }
+ ],
+ "loops": [
+  {
+   "screen": "ringing, ringing.tag_dismiss",
+   "element": "title bar",
+   "behaviour": "invert 500 ms / normal 500 ms",
+   "implementation": "code (draw colour swap)",
+   "note": "speaker and LED run in step"
+  },
+  {
+   "screen": "ringing.*",
+   "element": "ring_time colon",
+   "behaviour": "off 1 s / on 1 s",
+   "implementation": "code",
+   "note": "digits never move"
+  },
+  {
+   "screen": "recorder.recording*",
+   "element": "VU ladder",
+   "behaviour": "follows mic level every 100 ms; peak segment holds 600 ms",
+   "implementation": "code",
+   "note": ""
+  },
+  {
+   "screen": "recorder.recording*",
+   "element": "rec mark",
+   "behaviour": "solid 1.5 s / outline 0.5 s",
+   "implementation": "code",
+   "note": "never fully off"
+  },
+  {
+   "screen": "recorder.recording.countdown",
+   "element": "time-left bar",
+   "behaviour": "one block less per second",
+   "implementation": "code",
+   "note": ""
+  },
+  {
+   "screen": "recorder.starting, recorder.saving",
+   "element": "progress bar",
+   "behaviour": "blocks fill as work proceeds; 1 block per 100 ms if indeterminate",
+   "implementation": "code",
+   "note": ""
+  },
+  {
+   "screen": "offer.record_dream",
+   "element": "countdown bar + \"CLOSES IN n S\"",
+   "behaviour": "one step per second",
+   "implementation": "code",
+   "note": ""
+  },
+  {
+   "screen": "tag.waiting",
+   "element": "big tag glyph",
+   "behaviour": "solid 600 ms / outline 600 ms",
+   "implementation": "frame animation anim/tag_wait/01–02",
+   "note": "the one frame sequence in the design"
+  },
+  {
+   "screen": "nas.test.running",
+   "element": "current step ring",
+   "behaviour": "ring 400 ms / filled 400 ms",
+   "implementation": "code",
+   "note": ""
+  },
+  {
+   "screen": "notice",
+   "element": "timer line",
+   "behaviour": "shrinks to 0 over 2 s, then closes",
+   "implementation": "code",
+   "note": ""
+  },
+  {
+   "screen": "editor.time.*, editor.alarm.*",
+   "element": "selected field",
+   "behaviour": "none (static underline + ▲); value changes on key repeat",
+   "implementation": "—",
+   "note": "key repeat: 400 ms delay, then 80 ms"
+  },
+  {
+   "screen": "splash",
+   "element": "boot bar",
+   "behaviour": "fills over 1.2 s, easeOutCubic",
+   "implementation": "code",
+   "note": ""
+  }
+ ]
+}

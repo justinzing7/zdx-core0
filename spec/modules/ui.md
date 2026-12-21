@@ -2,6 +2,10 @@
 
 Headers: `ui.h`, `anim.h` · Event type: `EventType::Ui` · Flag: `CORE0_FEAT_UI`
 
+Look: `ui` owns navigation and motion; a product sets how menus are drawn with `ui::set_menu_style` and the
+timings with `ui::set_motion`. A ready-made look for 128×64 mono displays is the `core0-panel` add-on: see
+`panel.md`.
+
 ## Screen stack
 
 - A `Screen` is a statically allocated object with the lifecycle `on_enter(arg)`, `on_exit`, `on_cover`, `on_uncover`, `on_event`, `tick`, `draw`, `refresh_class`, `next_deadline`.

@@ -1,0 +1,14 @@
+{
+  "name": "core0-panel",
+  "version": "0.4.0",
+  "description": "ZDX CORE-0 panel look: the B Mk1 'Panel' UI (drawing kit, menu style, motion, fonts, icons, generic screens, SSD1306 driver) for 128x64 mono displays. Optional: a project that never includes <panel/...> links none of it.",
+  "keywords": ["ui", "oled", "ssd1306", "menu", "embedded"],
+  "authors": [{ "name": "Zingcore Dynamics" }],
+  "license": "Proprietary",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": [{ "name": "core0" }],
+  "build": {
+    "libArchive": false
+  }
+}

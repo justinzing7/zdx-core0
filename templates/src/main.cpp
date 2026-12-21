@@ -8,6 +8,10 @@
 #  include <Arduino.h>
 #endif
 
+#if APP_PANEL  // the panel look (platformio.ini: -DAPP_PANEL=1 and the lib_deps line; zdx-core0/QUICKSTART.md)
+#  include <panel/panel.h>
+#endif
+
 using namespace core0;
 
 C0_DEFINE_BUILD_INFO("ZINGCORE <PRODUCT>", "<MODEL>");
@@ -42,6 +46,45 @@ static const MenuItem kSettingsItems[] = {
 static const Menu kSettingsMenu = {"SETTINGS", kSettingsItems, count_of(kSettingsItems)};
 static MenuScreen s_settings(kSettingsMenu);
 
+#if APP_PANEL
+// ---- Panel look: a sample two-level menu -------------------------------------
+// The look is set at boot (setup()); every MenuScreen then draws as a panel menu. Icons and crumbs are optional.
+static int16_t s_light = 1;  // a toggle
+static int16_t s_level = 5;  // a value: Range 0..99 with no text format edits full-screen (big digits + scale)
+static void on_reset() {     // runs after the confirm closes, so it can show a notice
+  s_level = 5;
+  panel::show_notice("Reset", "Level back to 5");
+}
+static void action_notice() { panel::show_notice("Hello", "From the panel look"); }
+static void action_confirm() { panel::show_confirm("Reset the level?", on_reset); }
+
+static const MenuItem kDemoItems[] = {
+  menu_toggle(20, "Light", &s_light),
+  menu_range(21, "Level", &s_level, 0, 10, 1),
+  menu_action(22, "Show a notice", action_notice),
+  menu_action(23, "Reset level", action_confirm),
+  menu_back(),
+};
+static const Menu kDemoMenu = {"DEMO", kDemoItems, count_of(kDemoItems)};
+
+static const MenuItem kMainItems[] = {
+  menu_submenu(10, "Settings", kSettingsMenu),
+  menu_submenu(11, "Demo", kDemoMenu),
+};
+static const Menu kMainMenu = {"MENU", kMainItems, count_of(kMainItems)};
+static MenuScreen s_main(kMainMenu);
+
+// Row icons for the main menu (by MenuItem id) and short crumbs for parent titles ("SET > TITLE").
+static const panel::MenuIcon kMainIcons[] = {{10, &panel::art::gear}, {11, &panel::art::star}};
+static const panel::Crumb kCrumbs[] = {{"SETTINGS", "SET"}, {"DEMO", "DEMO"}};
+
+#  if defined(ARDUINO_ARCH_ESP32)
+// SSD1306 128x64 on I2C (board_config.h). Panel task on core 1, prio 2, 3 KB stack.
+static const panel::Ssd1306Config kOled = {PIN_I2C_SDA, PIN_I2C_SCL, OLED_I2C_ADDR, OLED_I2C_HZ, 1, 2, 3072, nullptr};
+static panel::Ssd1306Esp32 g_panel(kOled);
+#  endif
+#endif  // APP_PANEL
+
 // static const SplashConfig kSplash = {&kBootAnim, nullptr, "ZINGCORE", 1200, 5000, &s_home};
 // static SplashScreen s_splash(kSplash);
 
@@ -71,12 +114,26 @@ void setup() {
   // input::configure(kBoardKeys, count_of(kBoardKeys));
   // battery::configure(kBoardBattery);
   // display::attach(g_panel);
+#if APP_PANEL
+  ui::set_menu_style(&panel::kMenuStyle);  // the panel look for every menu
+  ui::set_motion(panel::kMotion);          // and its transitions
+  panel::set_menu_icons(&kMainMenu, kMainIcons, count_of(kMainIcons));
+  panel::set_crumbs(kCrumbs, count_of(kCrumbs));
+#  if defined(ARDUINO_ARCH_ESP32)
+  display::attach(g_panel);
+  panel::ssd1306_register_selftests();  // `oled`, `oled-pattern`
+#  endif
+#endif
   // audio::attach_out(g_audio_out);
 
   // 4. bring everything up, then show the first screen
   sys::begin();
   // if (selftest::requested_at_boot()) selftest::run_all(); else ui::home(s_splash);
+#if APP_PANEL
+  ui::home(s_main);      // the sample menu
+#else
   ui::home(s_settings);  // placeholder until the home screen exists
+#endif
 }
 
 void loop() {

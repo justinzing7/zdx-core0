@@ -3,6 +3,34 @@
 Versions follow `CORE0_VERSION_*` in `lib/core0/src/core0/config.h`. While the major version is 0, a minor release may
 change an API, and its notes say what a product must change.
 
+## 0.4.0 (2026-12-20)
+
+Built from the pilot product's features 007 (UI design pass) and 011 (Lights): its menu look moved into the
+foundation as an optional library. The record is in that repo's `specs/010-panel-ui-library/upstream-notes.md`.
+
+### Added
+- **`core0-panel`** (`lib/core0_panel`, namespace `panel`, headers `<panel/...>`): the B Mk1 "Panel" look for
+  128×64 monochrome displays (`spec/modules/panel.md`). Linked only when a `<panel/...>` header is included.
+  - `tokens.h` (design numbers), `kit.h` (drawing parts), `fonts.h` (6×10, 5×7, 4×6), `art.h` (7×7 icons, 21×21
+    moment glyphs, XL and M digits, with their source PNGs).
+  - `menu_style.h`: `kMenuStyle` and `kMotion` for `ui::set_menu_style` / `ui::set_motion`; row icons and crumbs
+    from product tables (`set_menu_icons`, `set_crumbs`).
+  - Screens: notice (`show_notice`), confirm (`ConfirmScreen`, `show_confirm`), time and date editor
+    (`TimeEditScreen`, `TimeEditConfig`).
+  - `Ssd1306Esp32(Ssd1306Config)`: the SSD1306 128×64 I2C driver (U8g2, a static flush task), with `oled` /
+    `oled-pattern` self-tests and debug `shot` / `lat` commands. ESP32 Arduino only.
+  - `lib/core0_panel/README.md` "Artwork": sizes, conversion, the tokens.
+  - Tests: `test_core0_panel_tokens`, `_kit`, `_menu`, `_screens` (40).
+- Templates: the panel option (`-DAPP_PANEL=1` and a `lib_deps` line in `platformio.ini`; a sample two-level menu in
+  `src/main.cpp`). `QUICKSTART.md` §6 "Start with the panel look".
+
+### Changed
+- Nothing in `core0`. A product without the option builds to the same size as on 0.3.2.
+
+### What a product must do
+- Nothing. To adopt the look, see `QUICKSTART.md` §6. A board build that includes `<panel/...>` needs U8g2 in
+  `lib_deps`.
+
 ## 0.3.2 (2026-12-17)
 
 Built for the pilot product's feature 008 (wake song: the first real user of the stream tier). The record is in that
